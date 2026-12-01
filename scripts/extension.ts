@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -10,16 +10,20 @@ async function run(argv: string[]) {
   const process = Bun.spawn(argv, { cwd: root, stdout: 'inherit', stderr: 'inherit' });
   if (await process.exited !== 0) throw new Error(`Command failed: ${argv[0]}`);
 }
-await run([process.execPath, 'run', 'extension:typecheck']);
 await rm(destination, { recursive: true, force: true });
 await mkdir(destination, { recursive: true });
-// Bundle only our frontend helpers; GJS resolves GNOME's native imports at runtime.
-const frontend = await Bun.build({
-  entrypoints: [join(root, 'extension/src/extension.ts'), join(root, 'extension/src/prefs.ts'), join(root, 'extension/src/worker.ts')],
-  target: 'browser', outdir: destination, naming: '[name].js', minify: false,
-  external: ['gi://*', 'resource://*'],
-});
-if (!frontend.success) throw new AggregateError(frontend.logs, 'Frontend build failed');
+await run([process.execPath, 'run', 'extension:typecheck',
+  '--noEmit', 'false', '--noEmitOnError', '--rootDir', root, '--outDir', destination]);
+// GNOME loads extension.js and prefs.js from the package root. Move sibling
+// modules with them and adjust imports of the shared CLI modules.
+const emittedExtension = join(destination, 'extension/src');
+for (const file of await readdir(emittedExtension)) {
+  const source = await readFile(join(emittedExtension, file), 'utf8');
+  await writeFile(join(destination, file), source.replace(/(from ['"])\.\.\/\.\.\/src\//g, '$1./shared/'));
+}
+await rm(join(destination, 'extension'), { recursive: true });
+await rm(join(destination, 'src/protocol.js')); // Type-only module.
+await rename(join(destination, 'src'), join(destination, 'shared'));
 for (const file of ['metadata.json', 'stylesheet.css', 'schemas']) {
   await cp(join(root, 'extension', file), join(destination, file), {
     recursive: true, filter: source => !source.endsWith('/gschemas.compiled'),

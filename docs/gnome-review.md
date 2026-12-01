@@ -4,6 +4,17 @@ The [0.1.0 submission](https://extensions.gnome.org/review/78814/) received
 five automated warnings. These notes describe the fix and the ownership paths
 for a human reviewer; they do not claim GNOME approval or prove garbage collection.
 
+For the [0.1.1 review](https://extensions.gnome.org/review/78821/), the build
+now emits one readable JavaScript module per TypeScript runtime module. The
+unbundled package clears EGO-L-002, EGO-L-003, and EGO-L-005 in shexli.
+Shexli still reports EGO-P-007 for the worker and its imports because it
+cannot follow the argument array passed through `Backend.start()` to
+`Gio.Subprocess.new()`.
+
+Shexli also marks EGO-A-005 for manual review. Clipboard access is declared
+in the extension description, is off by default, and only fills the link
+field locally. Contacting the video site requires user confirmation.
+
 ## EGO-P-006: compiled schema
 
 `extension:pack` validates schema XML with `glib-compile-schemas --strict
