@@ -98,7 +98,7 @@ else:
         signal.signal(signal.SIGINT, signal.SIG_IGN)
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
     print('yt-down-progress:'+json.dumps({'downloaded_bytes':50,'total_bytes':100,'speed':1048576,'eta':10}),flush=True)
-    time.sleep(60 if 'disable-stubborn' in url else 5 if 'batch' in url else 0.7)
+    time.sleep(60 if 'disable-stubborn' in url else 10 if 'batch' in url else 0.7)
     output = ${JSON.stringify(join(dir, 'example.mp4'))}
     with open(output,'wb') as f: f.write(bytes(1572864))
     print('yt-down-file:'+json.dumps(output),flush=True)
@@ -306,10 +306,23 @@ else:
     await key('space');
     await check("!e.view.queuedBox.visible", 'queue disclosure closes again');
     await key('space');
-    await evaluate("(() => { const e=globalThis.__getYtDown(); e.downloads.cancel(e.downloads.jobs.find(j=>j.state==='active')); return 'OK'; })()");
-    await waitFor(() => evaluate('globalThis.__getYtDown().downloads.queue.queued'), value => value.includes("'0'"), 'cancelled slot starts queued download');
+    const firstJob = "globalThis.__getYtDown().downloads.jobs.find(j=>j.url.endsWith('batch1'))";
+    await waitFor(() => evaluate(`${firstJob}.percent`), value => value.includes("'50'"), 'download has progress before pause');
+    await check("e.downloads.jobs.find(j=>j.url.endsWith('batch1')).view.playback.get_child().icon_name === 'media-playback-pause-symbolic'", 'active job shows Pause');
+    await evaluate(`${firstJob}.view.playback.grab_key_focus(); 'OK'`);
+    await key('space');
+    await waitFor(() => evaluate(`${firstJob}.state`), value => value.includes('"paused"'), 'pause waits for the worker to stop');
+    await check("e.downloads.jobs.some(j=>j.state==='paused' && !j.backend && j.percent===50 && j.view.playback.get_child().icon_name==='media-playback-start-symbolic' && j.view.cancel.label==='Cancel')", 'paused job retains progress and offers Resume and Cancel');
+    await waitFor(() => evaluate('globalThis.__getYtDown().downloads.queue.queued'), value => value.includes("'0'"), 'paused slot starts queued download');
     await check("!e.view.queueButton.visible && !e.view.queuedBox.visible && e.view.queuedBox.get_n_children() === 0 && e.downloads.jobs.find(j=>j.url.endsWith('batch3')).view.card.get_parent() === e.view.jobsBox", 'starting the last queued job closes the disclosure and moves its card');
-    await check("e.downloads.queue.active === 2 && e.downloads.jobs.some(j=>j.state==='cancelled')", 'per-job cancellation leaves the other download running');
+    await evaluate(`${firstJob}.view.playback.grab_key_focus(); 'OK'`);
+    await key('space');
+    await check("e.downloads.queue.queued === 1 && e.downloads.jobs.some(j=>j.state==='queued' && j.url.endsWith('batch1'))", 'resuming respects the queue limit');
+    await evaluate("globalThis.__getYtDown().downloads.jobs.find(j=>j.url.endsWith('batch2')).view.cancel.grab_key_focus(); 'OK'");
+    await key('space');
+    await waitFor(() => evaluate(`${firstJob}.state`), value => value.includes('"active"'), 'Cancel link frees a slot for the resumed download');
+    await waitFor(() => evaluate(`${firstJob}.view.detail.text`), value => value.includes('MiB/s'), 'resumed worker reports progress');
+    await check("e.downloads.queue.active === 2 && e.downloads.jobs.some(j=>j.state==='cancelled' && j.url.endsWith('batch2'))", 'per-job cancellation leaves the other download running');
     await evaluate("(() => { const e=globalThis.__getYtDown(); e.view.motionAllowed=()=>false; e.view.setPhase('searching'); e.view.syncMotion(); return 'OK'; })()");
     await check("e.view.skeleton.opacity === 255 && e.view.skeleton.get_transition('opacity') === null", 'reduced motion');
     await call('org.gnome.Shell.Extensions.DisableExtension', uuid);

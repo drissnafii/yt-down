@@ -42,6 +42,8 @@
 .yt-down-jobs { spacing: 8px; }
 .yt-down-jobs-scroll { max-height: 280px; }
 .yt-down-job-header { spacing: 8px; }
+.yt-down-cancel-link { padding: 4px; font-size: 0.9em; }
+.yt-down-cancel-link:hover, .yt-down-cancel-link:focus { text-decoration: underline; }
 
 /* Saved rows retain one-line height; context actions replace the size on hover/focus. */
 .yt-down-job-summary { spacing: 8px; }
